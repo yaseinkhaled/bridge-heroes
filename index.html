@@ -141,6 +141,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .toggle .btn{width:110px;font-size:20px}
 .panel .langs{display:flex;gap:12px;width:min(280px,100%)}
 .panel .langs .btn{flex:1;width:auto;min-width:0;font-size:20px;padding-inline:6px}
+.panel .code-row{display:flex;gap:10px;width:min(280px,100%);align-items:stretch}
+.panel .code-row input{flex:1;min-width:0;font-family:var(--display);font-size:22px;text-align:center;color:var(--ink);background:#fff;border:3px solid #9db4dc;border-radius:14px;padding:6px 8px;letter-spacing:2px;direction:ltr;-webkit-user-select:text;user-select:text}
+.panel .code-row input::placeholder{color:#9aa7bf;letter-spacing:1px;font-family:var(--body);font-size:16px}
+.panel .code-row .btn{width:auto;flex:none;font-size:20px;padding-inline:16px}
+.panel .code-note{font-weight:800;font-size:15px;min-height:1.2em;color:var(--red-d)}
+.panel .code-note.ok{color:var(--green-d)}
 claude-share{--claude-color:#fff;--claude-background:rgba(9,24,60,.72);--claude-radius:14px;--claude-height:48px}
 #err{position:fixed;inset:0;display:grid;place-items:center;padding:30px;text-align:center;font-weight:800}
 @media (max-height:700px){.logo span{font-size:54px}.play{font-size:32px}.menu-grid{gap:10px}.menu-grid .btn{font-size:19px;padding-block:5px 7px}.good img{max-width:56px}.good .orb{width:34px;height:34px}.node{width:62px;height:62px;font-size:28px}.node.boss{width:84px;height:84px}.stars svg{width:54px;height:54px}.stars svg:nth-child(2){width:68px;height:68px}}
@@ -168,7 +174,8 @@ const I18N = (() => {
       lose: 'Army wiped out!', reached: p => `You made it ${p}% of the way`, canUpgrade: 'You have coins for an upgrade. Get stronger and come back', revive: c => `Revive for ${c} coins`, retry: 'Try again',
       lockedLevel: 'Finish the level before it first', noCoins: 'Not enough coins. Win more levels', giftTaken: "Today's gift is taken. Come back tomorrow", giftGot: 'Daily gift: 150 coins',
       chars: 'Characters', bullets: 'Bullet color', buy: 'Buy', use: 'Select', using: 'Selected', owned: 'Owned', bought: n => `${n} is yours!`,
-      canvas: 'Playfield', noWebgl: "This browser can't run 3D graphics (WebGL2). Try an up-to-date Safari or Chrome."
+      canvas: 'Playfield', noWebgl: "This browser can't run 3D graphics (WebGL2). Try an up-to-date Safari or Chrome.",
+      code: 'Cheat code', codePh: 'Type the code', codeGo: 'OK', codeBad: 'Wrong code', codeOk: 'Code accepted! 9999 coins and every level unlocked',
     },
     ar: {
       logo1: 'أبطال', logo2: 'الجسر', tag: n => `${n} مرحلة · 5 عوالم · 5 زعماء`,
@@ -183,7 +190,8 @@ const I18N = (() => {
       lose: 'جيشك خلص!', reached: p => `وصلت ${p}% من المرحلة`, canUpgrade: 'معاك عملات تكفي تطوير.. قوّي جيشك وارجع', revive: c => `كمّل بـ ${c} عملة`, retry: 'حاول تاني',
       lockedLevel: 'خلّص المرحلة اللي قبلها الأول', noCoins: 'العملات مش كفاية.. اكسب مراحل أكتر', giftTaken: 'خدت هدية النهارده.. تعالى بكرة', giftGot: 'هدية اليوم: 150 عملة',
       chars: 'الشخصيات', bullets: 'لون الطلق', buy: 'اشتري', use: 'اختار', using: 'متختار', owned: 'عندك', bought: n => `${n} بقى بتاعك!`,
-      canvas: 'ساحة اللعب', noWebgl: 'المتصفح ده مش بيدعم رسوم 3D (WebGL2). جرّب تفتح اللعبة في Safari أو Chrome محدّث.'
+      canvas: 'ساحة اللعب', noWebgl: 'المتصفح ده مش بيدعم رسوم 3D (WebGL2). جرّب تفتح اللعبة في Safari أو Chrome محدّث.',
+      code: 'كود الغش', codePh: 'اكتب الكود', codeGo: 'تم', codeBad: 'الكود غلط', codeOk: 'الكود صح! 9999 عملة وكل المراحل اتفتحت',
     }
   };
   const NAMES = {
@@ -2814,9 +2822,28 @@ const Sound = (() => {
         <div class="toggle"><span>${t('music')}</span>${tog('music')}</div>
         <div class="toggle"><span>${t('language')}</span></div>
         <div class="langs">${[['en', 'English'], ['ar', 'العربية']].map(([k, label]) => `<button class="btn ${save.lang === k ? 'green' : 'grey'}" lang="${k}" aria-pressed="${save.lang === k}" data-a="lang" data-k="${k}" data-b="${back}">${label}</button>`).join('')}</div>
+        <div class="toggle"><span>${t('code')}</span></div>
+        <div class="code-row"><input id="codeIn" type="text" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="${t('codePh')}" aria-label="${t('code')}"><button class="btn green" data-a="code">${t('codeGo')}</button></div>
+        <div class="code-note" id="codeNote" role="status" aria-live="polite"></div>
         <button class="btn" data-a="${back}">${t('back')}</button>
         ${back === 'menu' ? `<button class="btn red" data-a="askreset">${t('reset')}</button>` : ''}
       </div><div class="grow"></div>`, 'dim');
+    const codeBox = screen.querySelector('#codeIn');
+    codeBox?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); useCode(codeBox.value); } });
+  }
+
+  /* ---- cheat codes: a good code hands out everything, a wrong one only says so ---- */
+  const CODES = ['0909', '7788', '0103', '1928'];
+  const cleanCode = s => String(s == null ? '' : s).toUpperCase().replace(/[^0-9A-Z]/g, '');
+  function useCode(raw) {
+    const note = document.getElementById('codeNote'), ok = CODES.includes(cleanCode(raw));
+    if (ok) {
+      save.coins = Math.max(save.coins, 9999);
+      save.unlocked = TOTAL - 1;
+      persist();
+      Sound.play('good'); View.celebrate();
+    } else Sound.play('no');
+    if (note) { note.textContent = t(ok ? 'codeOk' : 'codeBad'); note.classList.toggle('ok', ok); }
   }
 
   /* ---- play ---- */
@@ -2940,6 +2967,7 @@ const Sound = (() => {
     else if (a === 'pause') pause();
     else if (a === 'resume') { mode = 'play'; show(''); }
     else if (a === 'sfx' || a === 'music') { save[a] = !save[a]; persist(); Sound.set(save.sfx, save.music); settings(b.dataset.b); }
+    else if (a === 'code') useCode(screen.querySelector('#codeIn')?.value);
     else if (a === 'askreset') show(`<div class="grow"></div><div class="panel"><h2>${t('resetQ')}</h2><p>${t('resetInfo')}</p><button class="btn red" data-a="reset">${t('erase')}</button><button class="btn grey" data-a="settings">${t('cancel')}</button></div><div class="grow"></div>`, 'dim');
     else if (a === 'reset') { const { sfx, music, lang } = save; save = { ...fresh(), sfx, music, lang }; persist(); clearRun(); View.setStyle(save.skin, save.color); attract = false; menu(); }
     else if (a === 'buy') {
